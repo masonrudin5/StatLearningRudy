@@ -1,0 +1,11 @@
+# R session files
+.Rhistory
+.RData
+.Rapp.history
+.Ruserdata
+.Rproj.user/
+
+# RStudio / editor
+*.Rproj
+.DS_Store
+Thumbs.db

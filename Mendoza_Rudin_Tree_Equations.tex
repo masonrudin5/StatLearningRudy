@@ -196,6 +196,11 @@ rmse.true = sqrt(mean((TeacherData$weight_lbs - yhat.guess)^2))
 \begin{lstlisting}[style=rcode]
 cost = ifelse(miss >= -10 & miss <= 10, 0,
 ifelse(miss >= -20 & miss <= 20, 0.25, 0.50))   # Eq. 4
+# outside the dotted lines miss by more than 20 lbs (the cost boundaries in Eq. 4).
+abline(10, 1, lty = 2)
+abline(-10, 1, lty = 2)
+abline(20, 1, lty = 3)
+abline(-20, 1, lty = 3)
 \end{lstlisting}
 \begin{equation}
 c_i =
@@ -209,7 +214,8 @@ c_i =
 \vspace{-2pt}
 \textbf{In words.} The project's penalty for one patient: free within 10 lbs, 0.25 for a miss of
  10 to 20 lbs, and 0.50 for anything worse. In R, \texttt{miss >= -10 \& miss <= 10}
- is the same as $|e_i| \le 10$.\par\vspace{3pt}
+ is the same as $|e_i| \le 10$. The dashed and dotted lines on the predicted-vs-actual
+ plot (Section 9) mark the $\pm 10$ and $\pm 20$ lb boundaries.\par\vspace{3pt}
 \lbl{LATEX FOR OVERLEAF}
 \begin{lstlisting}[style=latexcode]
 \begin{equation}
@@ -333,6 +339,7 @@ calculateRMSE(mean(y), y)
 fold_assignments = sample(rep(1:k_folds, length.out = n))   # the folds in Eq. 9
 cv_errors[i, j] = mean((preds - y[test_indices])^2)   # test MSE for this fold (Eq. 9)
 tree_cv_rmse = sqrt(colMeans(cv_errors))   # Eq. 9 and Eq. 10
+gbm_cv_rmse[d, ] = sqrt(colMeans(cv_errors))   # Eq. 9 and Eq. 10
 \end{lstlisting}
 \begin{equation}
 \mathrm{CV}_{(K)} = \frac{1}{K} \sum_{k=1}^{K} \mathrm{MSE}_k ,
@@ -629,6 +636,8 @@ P(\text{patient } i \notin \text{bootstrap sample } b)
 \lbl{IN THE CODE}
 \begin{lstlisting}[style=rcode]
 oob_rmse[i] = sqrt(mean((predict(rf.fit) - y)^2))   # Eq. 20
+sqrt(mean((predict(rf.100) - y)^2))    # OOB RMSE with 100 trees (Eq. 20)
+sqrt(mean((predict(rf.best) - y)^2))   # OOB RMSE with 200 trees (Eq. 20)
 \end{lstlisting}
 \begin{equation}
 \mathrm{MSE}_{\mathrm{OOB}}
@@ -640,7 +649,8 @@ oob_rmse[i] = sqrt(mean((predict(rf.fit) - y)^2))   # Eq. 20
 \vspace{-2pt}
 \textbf{In words.} The error of the OOB predictions: a test-error estimate built into the
  forest, with no extra CV needed. It is the ``Mean of squared residuals'' that
- \texttt{randomForest} prints.\par\vspace{3pt}
+ \texttt{randomForest} prints. The 100 vs.\ 200 tree comparison uses the same formula
+ (10.19 vs.\ 10.06 lbs).\par\vspace{3pt}
 \lbl{LATEX FOR OVERLEAF}
 \begin{lstlisting}[style=latexcode]
 \begin{equation}
@@ -791,7 +801,9 @@ interaction.depth = depth_grid[d], shrinkage = 0.01)
 \textbf{In words.} Start at the average weight, then repeatedly fit a small tree to what is
  still unexplained (the residuals $r_i$) and add a small fraction $\lambda$ of
  it. $\lambda$ is \texttt{shrinkage} (0.01), $d$ is \texttt{interaction.depth}
- and $B$ is \texttt{n.trees}.\par\vspace{3pt}
+ and $B$ is \texttt{n.trees}. \texttt{gbm} fits each tree to a random half of the
+ training patients (its default \texttt{bag.fraction = 0.5}), which is why the script
+ calls \texttt{set.seed(317)} first.\par\vspace{3pt}
 \lbl{LATEX FOR OVERLEAF}
 \begin{lstlisting}[style=latexcode]
 \begin{equation}

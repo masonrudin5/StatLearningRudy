@@ -1,0 +1,1008 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\definecolor{navy}{HTML}{1F2A44}
+\definecolor{codebg}{HTML}{F2F2F2}
+\definecolor{rbg}{HTML}{EEF1F6}
+\definecolor{rule}{HTML}{C9CED8}
+\definecolor{muted}{HTML}{4A5368}
+
+\lstdefinestyle{latexcode}{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{rule}, framesep=5pt, xleftmargin=6pt, xrightmargin=6pt,
+  columns=fullflexible, keepspaces=true, upquote=true, breaklines=true,
+  showstringspaces=false, aboveskip=4pt, belowskip=2pt}
+\lstdefinestyle{rcode}{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{rbg},
+  frame=leftline, framerule=2pt, rulecolor=\color{navy}, framesep=6pt, xleftmargin=8pt,
+  columns=fullflexible, keepspaces=true, upquote=true, breaklines=true,
+  showstringspaces=false, aboveskip=2pt, belowskip=2pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\color{muted}\footnotesize Tree Project: equation sheet}
+\fancyfoot[R]{\color{muted}\footnotesize Page \thepage}
+
+\newcommand{\sectionhead}[1]{\par\bigskip{\color{navy}\large\bfseries #1}\par\vspace{2pt}%
+  {\color{navy}\hrule height 0.9pt}\vspace{6pt}}
+\newcommand{\eqhead}[2]{{\color{navy}\bfseries Eq.~#1\quad #2}}
+\newcommand{\lbl}[1]{{\color{muted}\scriptsize\bfseries #1}}
+
+\begin{document}
+
+{\color{navy}\LARGE\bfseries Tree Project: Equation Sheet}\par
+\vspace{2pt}
+{\color{muted}Every equation behind \texttt{Mendoza\_Rudin\_Tree.R}, numbered to match the
+\texttt{\# Eq.~N} comments in the code, with LaTeX you can paste into Overleaf.}
+
+\sectionhead{How to use it}
+\begin{enumerate}\setlength{\itemsep}{2pt}
+\item Put \verb|\usepackage{amsmath}| in your Overleaf preamble. Every equation here needs only that package.
+\item Copy an equation's \textbf{LaTeX} box into your report. Each one is a complete
+  \verb|equation| environment with a label, e.g.\ \verb|\label{eq:rmse}|.
+\item Refer to an equation in your text with \verb|\eqref{eq:rmse}|. Overleaf numbers the
+  equations in your report on its own; the numbers on this sheet only match the code comments.
+\item The write-up needs a formula \emph{and} a plain-English explanation for each method;
+  the \textbf{In words} line under each equation is a starting point.
+\item If copying from the PDF garbles anything, copy from \texttt{Mendoza\_Rudin\_Tree\_Equations.tex}
+  in the repo instead: it holds the same code.
+\end{enumerate}
+
+\sectionhead{Notation}
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.6in}>{\raggedright\arraybackslash}p{4.9in}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\ \midrule
+$y_i$, $\hat{y}_i$ & actual and predicted weight (lbs) of patient $i$ \\
+$n$ & number of patients: 5000 in training, 1067 in the instructor's test set \\
+$x_i$, $X_j$ & patient $i$'s measurements; measurement (predictor) $j$ \\
+$p = 16$ & number of predictors \\
+$K = 5$, $F_k$, $n_k$ & number of CV folds; the patients in fold $k$; fold size (1000) \\
+$\hat{f}$, $\hat{f}^{(-k)}$ & a fitted model; the same model fit without fold $k$ \\
+$R_m$, $|T|$ & leaf (region) $m$ of a tree; number of leaves \\
+$B$, $m$ & number of trees; predictors tried at each split (\texttt{mtry}) \\
+$\lambda$, $d$ & boosting shrinkage (0.01); splits per tree (\texttt{interaction.depth}) \\
+$I(\cdot)$ & indicator: 1 if the condition is true, 0 if not \\
+\bottomrule
+\end{longtable}
+
+\sectionhead{Index}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.45in}>{\raggedright\arraybackslash}p{3.3in}>{\raggedright\arraybackslash}p{2.6in}}
+\toprule
+\textbf{Eq.} & \textbf{Name} & \textbf{Script section} \\ \midrule
+\endhead
+\hyperref[eqentry:1]{1} & \hyperref[eqentry:1]{Prediction error (miss)} & 2. Cost and RMSE functions \\
+\hyperref[eqentry:2]{2} & \hyperref[eqentry:2]{Mean squared error (MSE)} & 2. Cost and RMSE functions \\
+\hyperref[eqentry:3]{3} & \hyperref[eqentry:3]{Root mean squared error (RMSE)} & 2. Cost and RMSE functions \\
+\hyperref[eqentry:4]{4} & \hyperref[eqentry:4]{Cost of one prediction} & 2. Cost and RMSE functions \\
+\hyperref[eqentry:5]{5} & \hyperref[eqentry:5]{Average prediction cost} & 2. Cost and RMSE functions \\
+\hyperref[eqentry:6]{6} & \hyperref[eqentry:6]{Sample mean} & 3. Exploring the data \\
+\hyperref[eqentry:7]{7} & \hyperref[eqentry:7]{Correlation} & 3. Exploring the data \\
+\hyperref[eqentry:8]{8} & \hyperref[eqentry:8]{Baseline: guess the average for everyone} & 3. Exploring the data \\
+\hyperref[eqentry:9]{9} & \hyperref[eqentry:9]{K-fold cross-validation} & 4. Folds; 5 and 7 (CV loops) \\
+\hyperref[eqentry:10]{10} & \hyperref[eqentry:10]{CV RMSE} & 5. Pruned tree \\
+\hyperref[eqentry:11]{11} & \hyperref[eqentry:11]{Choosing a tree split} & 5. Pruned tree \\
+\hyperref[eqentry:12]{12} & \hyperref[eqentry:12]{Tree prediction} & 5. Pruned tree \\
+\hyperref[eqentry:13]{13} & \hyperref[eqentry:13]{When the tree stops splitting (mindev)} & 5. Pruned tree \\
+\hyperref[eqentry:14]{14} & \hyperref[eqentry:14]{Cost-complexity pruning} & 5. Pruned tree \\
+\hyperref[eqentry:15]{15} & \hyperref[eqentry:15]{Choosing the tree size} & 5. Pruned tree \\
+\hyperref[eqentry:16]{16} & \hyperref[eqentry:16]{Bagging} & 6. Random forests \\
+\hyperref[eqentry:17]{17} & \hyperref[eqentry:17]{Random forest} & 6. Random forests \\
+\hyperref[eqentry:18]{18} & \hyperref[eqentry:18]{Chance a patient is out of bag} & 6. Random forests \\
+\hyperref[eqentry:19]{19} & \hyperref[eqentry:19]{Out-of-bag (OOB) prediction} & 6. Random forests \\
+\hyperref[eqentry:20]{20} & \hyperref[eqentry:20]{OOB error} & 6. Random forests \\
+\hyperref[eqentry:21]{21} & \hyperref[eqentry:21]{Choosing mtry} & 6. Random forests \\
+\hyperref[eqentry:22]{22} & \hyperref[eqentry:22]{Percent of variance explained} & 6. Random forests \\
+\hyperref[eqentry:23]{23} & \hyperref[eqentry:23]{Variable importance: \%IncMSE} & 6. Random forests \\
+\hyperref[eqentry:24]{24} & \hyperref[eqentry:24]{Variable importance: IncNodePurity} & 6. Random forests \\
+\hyperref[eqentry:25]{25} & \hyperref[eqentry:25]{Boosting algorithm} & 7. Boosting \\
+\hyperref[eqentry:26]{26} & \hyperref[eqentry:26]{Boosted model} & 7. Boosting \\
+\hyperref[eqentry:27]{27} & \hyperref[eqentry:27]{Choosing depth and number of trees} & 7. Boosting \\
+\hyperref[eqentry:28]{28} & \hyperref[eqentry:28]{Estimated test RMSE (rmse.guess)} & 8. Comparison; 9. Final guesses \\
+\hyperref[eqentry:29]{29} & \hyperref[eqentry:29]{Estimated test cost (cost.guess)} & 8. Comparison; 9. Final guesses \\
+\hyperref[eqentry:30]{30} & \hyperref[eqentry:30]{Relative influence (boosting)} & 9. Final model \\
+\hyperref[eqentry:31]{31} & \hyperref[eqentry:31]{Partial dependence} & 9. Final model \\
+\hyperref[eqentry:32]{32} & \hyperref[eqentry:32]{Share of patients in each cost group} & 9. Final model \\
+\bottomrule
+\end{longtable}
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 2: Cost and RMSE functions}
+\phantomsection\label{eqentry:1}\eqhead{1}{Prediction error (miss)}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+miss = y.guess - y.true   # Eq. 1 (positive = guessed too heavy, negative = too light)
+miss = pred.boost - y
+\end{lstlisting}
+\begin{equation}
+e_i = \hat{y}_i - y_i
+\tag{1}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} How far off one guess is, in pounds. Positive means the guess was too heavy,
+ negative means too light.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  e_i = \hat{y}_i - y_i
+  \label{eq:error}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:2}\eqhead{2}{Mean squared error (MSE)}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+return(sqrt(mean((y.guess - y.true)^2)))   # Eq. 3 (the mean inside sqrt is the MSE, Eq. 2)
+cv_errors[i, j] = mean((preds - y[test_indices])^2)   # test MSE for this fold (Eq. 9)
+\end{lstlisting}
+\begin{equation}
+\mathrm{MSE} = \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2
+\tag{2}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The average squared miss. Squaring makes every miss positive and makes big
+ misses count much more than small ones.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \mathrm{MSE} = \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2
+  \label{eq:mse}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:3}\eqhead{3}{Root mean squared error (RMSE)}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+return(sqrt(mean((y.guess - y.true)^2)))   # Eq. 3 (the mean inside sqrt is the MSE, Eq. 2)
+rmse.true = sqrt(mean((TeacherData$weight_lbs - yhat.guess)^2))
+\end{lstlisting}
+\begin{equation}
+\mathrm{RMSE} = \sqrt{ \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2 }
+\tag{3}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The square root of the MSE, back in pounds: roughly the size of a typical miss.
+ The instructor's final block uses the same formula with $n = 1067$ (those lines
+ carry no tag because they must not be edited).\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \mathrm{RMSE} = \sqrt{ \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2 }
+  \label{eq:rmse}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:4}\eqhead{4}{Cost of one prediction}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+cost = ifelse(miss >= -10 & miss <= 10, 0,
+ifelse(miss >= -20 & miss <= 20, 0.25, 0.50))   # Eq. 4
+\end{lstlisting}
+\begin{equation}
+c_i =
+\begin{cases}
+  0,    & |e_i| \le 10 \\
+  0.25, & 10 < |e_i| \le 20 \\
+  0.50, & |e_i| > 20
+\end{cases}
+\tag{4}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The project's penalty for one patient: free within 10 lbs, 0.25 for a miss of
+ 10 to 20 lbs, and 0.50 for anything worse. In R, \texttt{miss >= -10 \& miss <= 10}
+ is the same as $|e_i| \le 10$.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  c_i =
+  \begin{cases}
+    0,    & |e_i| \le 10 \\
+    0.25, & 10 < |e_i| \le 20 \\
+    0.50, & |e_i| > 20
+  \end{cases}
+  \label{eq:cost}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:5}\eqhead{5}{Average prediction cost}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+return(mean(cost))   # Eq. 5
+cost.true = calculateCost(yhat.guess, TeacherData$weight_lbs)
+\end{lstlisting}
+\begin{equation}
+\bar{C} = \frac{1}{n} \sum_{i=1}^{n} c_i
+\tag{5}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The average penalty per patient. 0 would be perfect; 0.50 would mean every
+ guess missed by more than 20 lbs. The instructor's final block uses it with
+ $n = 1067$.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \bar{C} = \frac{1}{n} \sum_{i=1}^{n} c_i
+  \label{eq:avgcost}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 3: Exploring the data}
+\phantomsection\label{eqentry:6}\eqhead{6}{Sample mean}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+abline(v = mean(y), col = 2, lwd = 2)   # red line at the average weight (Eq. 6)
+mean(y[patients$sex == "Male"]); mean(y[patients$sex == "Female"])   # Eq. 6
+\end{lstlisting}
+\begin{equation}
+\bar{y} = \frac{1}{n} \sum_{i=1}^{n} y_i
+\tag{6}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The ordinary average: 175.9 lbs for all patients (the red line on the
+ histogram), 188.8 lbs for men and 149.6 lbs for women.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \bar{y} = \frac{1}{n} \sum_{i=1}^{n} y_i
+  \label{eq:mean}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:7}\eqhead{7}{Correlation}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+cors = round(cor(patients[, 1:13])[, "weight_lbs"], 3)   # Eq. 7
+\end{lstlisting}
+\begin{equation}
+r_{xy} = \frac{ \sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y}) }
+              { \sqrt{ \sum_{i=1}^{n} (x_i - \bar{x})^2 } \,
+                \sqrt{ \sum_{i=1}^{n} (y_i - \bar{y})^2 } }
+\tag{7}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} How closely two measurements rise and fall together, from $-1$ to $1$.
+ Shoulder breadth has $r = 0.907$ with weight, the strongest of any measurement.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  r_{xy} = \frac{ \sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y}) }
+                { \sqrt{ \sum_{i=1}^{n} (x_i - \bar{x})^2 } \,
+                  \sqrt{ \sum_{i=1}^{n} (y_i - \bar{y})^2 } }
+  \label{eq:cor}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:8}\eqhead{8}{Baseline: guess the average for everyone}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# Baseline to beat: guess the average weight for every patient (Eq. 8)
+calculateRMSE(mean(y), y)
+\end{lstlisting}
+\begin{equation}
+\mathrm{RMSE}_{\text{baseline}}
+  = \sqrt{ \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \bar{y} \right)^2 }
+  \approx 34.8 \text{ lbs}
+\tag{8}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The score of a ``model'' that guesses 175.9 lbs for everyone (average cost
+ 0.339). Every real model has to beat it.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \mathrm{RMSE}_{\text{baseline}}
+    = \sqrt{ \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \bar{y} \right)^2 }
+    \approx 34.8 \text{ lbs}
+  \label{eq:baseline}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 4: Cross-validation (Sections 4, 5 and 7)}
+\phantomsection\label{eqentry:9}\eqhead{9}{K-fold cross-validation}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+fold_assignments = sample(rep(1:k_folds, length.out = n))   # the folds in Eq. 9
+cv_errors[i, j] = mean((preds - y[test_indices])^2)   # test MSE for this fold (Eq. 9)
+tree_cv_rmse = sqrt(colMeans(cv_errors))   # Eq. 9 and Eq. 10
+\end{lstlisting}
+\begin{equation}
+\mathrm{CV}_{(K)} = \frac{1}{K} \sum_{k=1}^{K} \mathrm{MSE}_k ,
+\qquad
+\mathrm{MSE}_k = \frac{1}{n_k} \sum_{i \in F_k}
+  \left( y_i - \hat{f}^{(-k)}(x_i) \right)^2
+\tag{9}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Hide fold $k$, fit the model on the other four folds, and measure the error
+ on the hidden fold; do this for all $K = 5$ folds ($n_k = 1000$ each) and
+ average. \texttt{colMeans(cv\_errors)} is this average.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \mathrm{CV}_{(K)} = \frac{1}{K} \sum_{k=1}^{K} \mathrm{MSE}_k ,
+  \qquad
+  \mathrm{MSE}_k = \frac{1}{n_k} \sum_{i \in F_k}
+    \left( y_i - \hat{f}^{(-k)}(x_i) \right)^2
+  \label{eq:cv}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 5: Model 1: pruned regression tree}
+\phantomsection\label{eqentry:10}\eqhead{10}{CV RMSE}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+tree_cv_rmse = sqrt(colMeans(cv_errors))   # Eq. 9 and Eq. 10
+gbm_cv_rmse[d, ] = sqrt(colMeans(cv_errors))   # Eq. 9 and Eq. 10
+\end{lstlisting}
+\begin{equation}
+\mathrm{RMSE}_{\mathrm{CV}} = \sqrt{ \mathrm{CV}_{(K)} }
+\tag{10}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The CV error converted back to pounds, so it can be compared with an RMSE.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \mathrm{RMSE}_{\mathrm{CV}} = \sqrt{ \mathrm{CV}_{(K)} }
+  \label{eq:cvrmse}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:11}\eqhead{11}{Choosing a tree split}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# tree() chooses each split by Eq. 11 and predicts by Eq. 12.
+big.tree = tree(weight_lbs ~ ., data = patients[train_indices, ],
+\end{lstlisting}
+\begin{equation}
+\begin{aligned}
+  &\min_{j,\,s} \left[
+      \sum_{i:\, x_i \in R_1(j,s)} \left( y_i - \hat{y}_{R_1} \right)^2
+    + \sum_{i:\, x_i \in R_2(j,s)} \left( y_i - \hat{y}_{R_2} \right)^2
+  \right], \\
+  &R_1(j,s) = \{ X \mid X_j < s \}, \quad R_2(j,s) = \{ X \mid X_j \ge s \}
+\end{aligned}
+\tag{11}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The tree tries every measurement $j$ and every cutoff $s$, and keeps the one
+ yes/no question that leaves the two groups' weights as tight as possible
+ (smallest total RSS). It then repeats this inside each group.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \begin{aligned}
+    &\min_{j,\,s} \left[
+        \sum_{i:\, x_i \in R_1(j,s)} \left( y_i - \hat{y}_{R_1} \right)^2
+      + \sum_{i:\, x_i \in R_2(j,s)} \left( y_i - \hat{y}_{R_2} \right)^2
+    \right], \\
+    &R_1(j,s) = \{ X \mid X_j < s \}, \quad R_2(j,s) = \{ X \mid X_j \ge s \}
+  \end{aligned}
+  \label{eq:split}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:12}\eqhead{12}{Tree prediction}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# tree() chooses each split by Eq. 11 and predicts by Eq. 12.
+preds = predict(pruned, newdata = patients[test_indices, ])
+\end{lstlisting}
+\begin{equation}
+\hat{f}(x) = \sum_{m=1}^{|T|} \hat{y}_{R_m} \, I(x \in R_m),
+\qquad
+\hat{y}_{R_m} = \frac{1}{n_m} \sum_{i:\, x_i \in R_m} y_i
+\tag{12}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Send a patient down the tree's questions; the prediction is the average
+ weight of the training patients in the leaf (box) $R_m$ they land in.
+ $I(\cdot)$ is 1 if true and 0 if false.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \hat{f}(x) = \sum_{m=1}^{|T|} \hat{y}_{R_m} \, I(x \in R_m),
+  \qquad
+  \hat{y}_{R_m} = \frac{1}{n_m} \sum_{i:\, x_i \in R_m} y_i
+  \label{eq:treepred}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:13}\eqhead{13}{When the tree stops splitting (mindev)}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# mindev = 0.0001 lets the tree keep splitting until it is very large (Eq. 13)
+control = tree.control(nobs = length(train_indices), mindev = 0.0001))
+\end{lstlisting}
+\begin{equation}
+\text{split node } t \text{ only if }
+  \mathrm{RSS}(t) \ge \delta \cdot \mathrm{RSS}(\text{root}),
+\qquad \delta = 0.0001
+\tag{13}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Keep splitting a box unless its spread is already tiny: less than 0.01\% of
+ the spread of the whole training set ($\delta$ is \texttt{mindev}).\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \text{split node } t \text{ only if }
+    \mathrm{RSS}(t) \ge \delta \cdot \mathrm{RSS}(\text{root}),
+  \qquad \delta = 0.0001
+  \label{eq:mindev}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:14}\eqhead{14}{Cost-complexity pruning}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+pruned = prune.tree(big.tree, best = tree_sizes[j])   # Eq. 14
+\end{lstlisting}
+\begin{equation}
+\sum_{m=1}^{|T|} \sum_{i:\, x_i \in R_m} \left( y_i - \hat{y}_{R_m} \right)^2
+  + \alpha \, |T|
+\tag{14}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Pruning balances training error against size: each leaf costs $\alpha$.
+ A bigger $\alpha$ gives a smaller tree. \texttt{prune.tree(best = 80)} returns
+ the 80-leaf tree from this sequence (Lab 14 does the same for classification
+ with \texttt{prune.misclass}).\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \sum_{m=1}^{|T|} \sum_{i:\, x_i \in R_m} \left( y_i - \hat{y}_{R_m} \right)^2
+    + \alpha \, |T|
+  \label{eq:prune}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:15}\eqhead{15}{Choosing the tree size}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+best.size = tree_sizes[which.min(tree_cv_rmse)]   # Eq. 15
+\end{lstlisting}
+\begin{equation}
+\widehat{|T|} = \operatorname*{arg\,min}_{|T| \in \{2, \dots, 20, 25, \dots, 100\}}
+  \mathrm{RMSE}_{\mathrm{CV}}\big( |T| \big) = 80
+\tag{15}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Pick the number of leaves with the lowest CV RMSE (Eq.~10). Here 80 leaves,
+ with a CV RMSE of 12.41 lbs.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \widehat{|T|} = \operatorname*{arg\,min}_{|T| \in \{2, \dots, 20, 25, \dots, 100\}}
+    \mathrm{RMSE}_{\mathrm{CV}}\big( |T| \big) = 80
+  \label{eq:bestsize}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 6: Model 2: bagging and random forests}
+\phantomsection\label{eqentry:16}\eqhead{16}{Bagging}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+mtry_grid = c(2, 4, 6, 8, 16)   # 16 = bagging (Eq. 16); the rest are random forests (Eq. 17)
+\end{lstlisting}
+\begin{equation}
+\hat{f}_{\text{bag}}(x) = \frac{1}{B} \sum_{b=1}^{B} \hat{f}^{*b}(x)
+\tag{16}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Grow $B = 200$ trees, each on a bootstrap resample of the patients
+ ($\hat{f}^{*b}$), and average their predictions. Averaging steadies one shaky
+ tree. In \texttt{randomForest} this is \texttt{mtry = 16}.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \hat{f}_{\text{bag}}(x) = \frac{1}{B} \sum_{b=1}^{B} \hat{f}^{*b}(x)
+  \label{eq:bagging}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:17}\eqhead{17}{Random forest}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+mtry_grid = c(2, 4, 6, 8, 16)   # 16 = bagging (Eq. 16); the rest are random forests (Eq. 17)
+rf.fit = randomForest(weight_lbs ~ ., data = patients,
+mtry = mtry_grid[i], ntree = 200)
+\end{lstlisting}
+\begin{equation}
+\hat{f}_{\text{rf}}(x) = \frac{1}{B} \sum_{b=1}^{B} \hat{f}^{*b}_{m}(x),
+\qquad m < p = 16
+\tag{17}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The same average, but every split may only use $m$ randomly chosen
+ measurements ($m$ is \texttt{mtry}), so the trees differ more and averaging
+ helps more.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \hat{f}_{\text{rf}}(x) = \frac{1}{B} \sum_{b=1}^{B} \hat{f}^{*b}_{m}(x),
+  \qquad m < p = 16
+  \label{eq:rf}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:18}\eqhead{18}{Chance a patient is out of bag}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# Each tree skips about 1/3 of the patients (they are "out of bag", OOB; Eq. 18).
+\end{lstlisting}
+\begin{equation}
+P(\text{patient } i \notin \text{bootstrap sample } b)
+  = \left( 1 - \frac{1}{n} \right)^{n} \approx e^{-1} \approx 0.368
+\tag{18}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Each bootstrap sample leaves out about 37\% of the patients (the Lab 13
+ calculation), so every tree has patients it never saw.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  P(\text{patient } i \notin \text{bootstrap sample } b)
+    = \left( 1 - \frac{1}{n} \right)^{n} \approx e^{-1} \approx 0.368
+  \label{eq:oobprob}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:19}\eqhead{19}{Out-of-bag (OOB) prediction}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# predict() with no new data gives each patient's OOB prediction (Eq. 19), made only by
+\end{lstlisting}
+\begin{equation}
+\hat{y}_i^{\,\mathrm{OOB}}
+  = \frac{1}{|\mathcal{B}_i|} \sum_{b \in \mathcal{B}_i} \hat{f}^{*b}(x_i),
+\qquad
+\mathcal{B}_i = \{ b : i \notin \text{bootstrap sample } b \}
+\tag{19}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Each patient is predicted only by the trees that never saw them.
+ \texttt{predict(rf.fit)} with no new data returns these predictions.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \hat{y}_i^{\,\mathrm{OOB}}
+    = \frac{1}{|\mathcal{B}_i|} \sum_{b \in \mathcal{B}_i} \hat{f}^{*b}(x_i),
+  \qquad
+  \mathcal{B}_i = \{ b : i \notin \text{bootstrap sample } b \}
+  \label{eq:oobpred}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:20}\eqhead{20}{OOB error}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+oob_rmse[i] = sqrt(mean((predict(rf.fit) - y)^2))   # Eq. 20
+\end{lstlisting}
+\begin{equation}
+\mathrm{MSE}_{\mathrm{OOB}}
+  = \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i^{\,\mathrm{OOB}} \right)^2,
+\qquad
+\mathrm{RMSE}_{\mathrm{OOB}} = \sqrt{ \mathrm{MSE}_{\mathrm{OOB}} }
+\tag{20}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The error of the OOB predictions: a test-error estimate built into the
+ forest, with no extra CV needed. It is the ``Mean of squared residuals'' that
+ \texttt{randomForest} prints.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \mathrm{MSE}_{\mathrm{OOB}}
+    = \frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i^{\,\mathrm{OOB}} \right)^2,
+  \qquad
+  \mathrm{RMSE}_{\mathrm{OOB}} = \sqrt{ \mathrm{MSE}_{\mathrm{OOB}} }
+  \label{eq:oobmse}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:21}\eqhead{21}{Choosing mtry}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+best.mtry = mtry_grid[which.min(oob_rmse)]   # Eq. 21
+\end{lstlisting}
+\begin{equation}
+\hat{m} = \operatorname*{arg\,min}_{m \in \{2, 4, 6, 8, 16\}}
+  \mathrm{RMSE}_{\mathrm{OOB}}(m) = 8
+\tag{21}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Pick the \texttt{mtry} with the lowest OOB RMSE. Here 8, with an OOB RMSE of
+ 10.07 lbs.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \hat{m} = \operatorname*{arg\,min}_{m \in \{2, 4, 6, 8, 16\}}
+    \mathrm{RMSE}_{\mathrm{OOB}}(m) = 8
+  \label{eq:bestmtry}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:22}\eqhead{22}{Percent of variance explained}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+1 - mean((predict(rf.best) - y)^2) / var(y)   # Eq. 22
+\end{lstlisting}
+\begin{equation}
+\%\,\text{Var explained} = 1 - \frac{ \mathrm{MSE}_{\mathrm{OOB}} }{ s_y^2 },
+\qquad
+s_y^2 = \frac{1}{n-1} \sum_{i=1}^{n} \left( y_i - \bar{y} \right)^2
+\tag{22}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The share of the patient-to-patient variation in weight that the forest
+ explains, using OOB predictions; the forest's version of $R^2$. Here 0.916
+ (91.6\%). \texttt{var()} divides by $n-1$.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \%\,\text{Var explained} = 1 - \frac{ \mathrm{MSE}_{\mathrm{OOB}} }{ s_y^2 },
+  \qquad
+  s_y^2 = \frac{1}{n-1} \sum_{i=1}^{n} \left( y_i - \bar{y} \right)^2
+  \label{eq:varexp}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:23}\eqhead{23}{Variable importance: \%IncMSE}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+importance(rf.best)   # Eq. 23 (%IncMSE) and Eq. 24 (IncNodePurity)
+\end{lstlisting}
+\begin{equation}
+\begin{aligned}
+  d_{jb} &= \mathrm{MSE}^{\mathrm{OOB}}_{b}\left( X_j \text{ shuffled} \right)
+          - \mathrm{MSE}^{\mathrm{OOB}}_{b}, \\
+  \%\mathrm{IncMSE}_j &= \frac{ \bar{d}_j }{ \widehat{\mathrm{SE}}\left( \bar{d}_j \right) },
+  \qquad \bar{d}_j = \frac{1}{B} \sum_{b=1}^{B} d_{jb}
+\end{aligned}
+\tag{23}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Shuffle one measurement's values and see how much worse each tree's OOB
+ predictions get, averaged over the trees and divided by its standard error.
+ Bigger means the forest leans on that measurement more.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \begin{aligned}
+    d_{jb} &= \mathrm{MSE}^{\mathrm{OOB}}_{b}\left( X_j \text{ shuffled} \right)
+            - \mathrm{MSE}^{\mathrm{OOB}}_{b}, \\
+    \%\mathrm{IncMSE}_j &= \frac{ \bar{d}_j }{ \widehat{\mathrm{SE}}\left( \bar{d}_j \right) },
+    \qquad \bar{d}_j = \frac{1}{B} \sum_{b=1}^{B} d_{jb}
+  \end{aligned}
+  \label{eq:incmse}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:24}\eqhead{24}{Variable importance: IncNodePurity}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+importance(rf.best)   # Eq. 23 (%IncMSE) and Eq. 24 (IncNodePurity)
+\end{lstlisting}
+\begin{equation}
+\begin{aligned}
+  \mathrm{IncNodePurity}_j &= \frac{1}{B} \sum_{b=1}^{B}
+     \; \sum_{t \in T_b :\, v(t) = j} \Delta \mathrm{RSS}_t, \\
+  \Delta \mathrm{RSS}_t &= \mathrm{RSS}(t) - \mathrm{RSS}(t_L) - \mathrm{RSS}(t_R)
+\end{aligned}
+\tag{24}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The total drop in RSS from every split on measurement $j$ ($v(t)$ is the
+ variable split at node $t$), averaged over the trees.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \begin{aligned}
+    \mathrm{IncNodePurity}_j &= \frac{1}{B} \sum_{b=1}^{B}
+       \; \sum_{t \in T_b :\, v(t) = j} \Delta \mathrm{RSS}_t, \\
+    \Delta \mathrm{RSS}_t &= \mathrm{RSS}(t) - \mathrm{RSS}(t_L) - \mathrm{RSS}(t_R)
+  \end{aligned}
+  \label{eq:purity}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 7: Model 3: boosting}
+\phantomsection\label{eqentry:25}\eqhead{25}{Boosting algorithm}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# gbm() repeats the boosting step in Eq. 25 2000 times
+boost.fit = gbm(weight_lbs ~ ., data = patients[train_indices, ],
+distribution = "gaussian", n.trees = 2000,
+interaction.depth = depth_grid[d], shrinkage = 0.01)
+\end{lstlisting}
+\begin{equation}
+\begin{aligned}
+  &\text{Start: } \hat{f}(x) = \bar{y}, \quad r_i = y_i - \bar{y}. \\
+  &\text{For } b = 1, \dots, B \text{: fit a tree } \hat{f}^{b}
+    \text{ with } d \text{ splits to } (x_i, r_i), \text{ then} \\
+  &\qquad \hat{f}(x) \leftarrow \hat{f}(x) + \lambda \hat{f}^{b}(x),
+   \qquad r_i \leftarrow r_i - \lambda \hat{f}^{b}(x_i)
+\end{aligned}
+\tag{25}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Start at the average weight, then repeatedly fit a small tree to what is
+ still unexplained (the residuals $r_i$) and add a small fraction $\lambda$ of
+ it. $\lambda$ is \texttt{shrinkage} (0.01), $d$ is \texttt{interaction.depth}
+ and $B$ is \texttt{n.trees}.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \begin{aligned}
+    &\text{Start: } \hat{f}(x) = \bar{y}, \quad r_i = y_i - \bar{y}. \\
+    &\text{For } b = 1, \dots, B \text{: fit a tree } \hat{f}^{b}
+      \text{ with } d \text{ splits to } (x_i, r_i), \text{ then} \\
+    &\qquad \hat{f}(x) \leftarrow \hat{f}(x) + \lambda \hat{f}^{b}(x),
+     \qquad r_i \leftarrow r_i - \lambda \hat{f}^{b}(x_i)
+  \end{aligned}
+  \label{eq:boostalg}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:26}\eqhead{26}{Boosted model}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# predict with only the first ntree_grid[j] trees (Eq. 26 with B = ntree_grid[j])
+set.seed(317)   # final.boost is Eq. 26 with d = best.depth and B = best.trees
+yhat.guess = predict(final.boost, newdata = held_out, n.trees = best.trees)   # Eq. 26
+\end{lstlisting}
+\begin{equation}
+\hat{f}(x) = \bar{y} + \sum_{b=1}^{B} \lambda \, \hat{f}^{b}(x),
+\qquad \lambda = 0.01, \; d = 8, \; B = 1100
+\tag{26}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The final model is the average plus $\lambda$ times the sum of all $B$ small
+ trees. Predicting with \texttt{n.trees = B} uses only the first $B$ trees.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \hat{f}(x) = \bar{y} + \sum_{b=1}^{B} \lambda \, \hat{f}^{b}(x),
+  \qquad \lambda = 0.01, \; d = 8, \; B = 1100
+  \label{eq:boost}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:27}\eqhead{27}{Choosing depth and number of trees}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+gbm_trees[d] = ntree_grid[which.min(gbm_cv_rmse[d, ])]   # Eq. 27 (best B for this d)
+best.d = which.min(gbm_rmse)   # Eq. 27 (best d)
+\end{lstlisting}
+\begin{equation}
+(\hat{d}, \hat{B}) =
+  \operatorname*{arg\,min}_{\substack{d \in \{2, 4, 6, 8\} \\ B \in \{100, 200, \dots, 2000\}}}
+  \mathrm{RMSE}_{\mathrm{CV}}(d, B) = (8,\, 1100)
+\tag{27}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Pick the depth and number of trees with the lowest CV RMSE. Here depth 8 and
+ 1100 trees, with a CV RMSE of 9.43 lbs.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  (\hat{d}, \hat{B}) =
+    \operatorname*{arg\,min}_{\substack{d \in \{2, 4, 6, 8\} \\ B \in \{100, 200, \dots, 2000\}}}
+    \mathrm{RMSE}_{\mathrm{CV}}(d, B) = (8,\, 1100)
+  \label{eq:bestboost}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 8: Comparing the models and the final guesses (Sections 8 and 9)}
+\phantomsection\label{eqentry:28}\eqhead{28}{Estimated test RMSE (rmse.guess)}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# CV RMSE (Eq. 28) and CV average cost (Eq. 29) for each model
+pred.boost[test_indices] = predict(boost.fit, newdata = test, n.trees = best.trees)
+rmse.guess = calculateRMSE(pred.boost, y)   # Eq. 28
+\end{lstlisting}
+\begin{equation}
+\widehat{\mathrm{RMSE}}_{\text{test}}
+  = \sqrt{ \frac{1}{n} \sum_{i=1}^{n}
+      \left( y_i - \hat{f}^{(-k(i))}(x_i) \right)^2 }
+  \approx 9.43 \text{ lbs}
+\tag{28}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Our guess for the RMSE on the 1067 test patients: every training patient is
+ predicted by a model fit without their fold ($k(i)$ is the fold that holds
+ patient $i$).\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \widehat{\mathrm{RMSE}}_{\text{test}}
+    = \sqrt{ \frac{1}{n} \sum_{i=1}^{n}
+        \left( y_i - \hat{f}^{(-k(i))}(x_i) \right)^2 }
+    \approx 9.43 \text{ lbs}
+  \label{eq:rmseguess}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:29}\eqhead{29}{Estimated test cost (cost.guess)}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# CV RMSE (Eq. 28) and CV average cost (Eq. 29) for each model
+cost.guess = calculateCost(pred.boost, y)   # Eq. 29
+\end{lstlisting}
+\begin{equation}
+\widehat{\bar{C}}_{\text{test}}
+  = \frac{1}{n} \sum_{i=1}^{n} c\!\left( \hat{f}^{(-k(i))}(x_i) - y_i \right)
+  \approx 0.0758
+\tag{29}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} Our guess for the average cost on the test patients, using the same
+ out-of-fold predictions and the cost rule $c(\cdot)$ in Eq.~4.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \widehat{\bar{C}}_{\text{test}}
+    = \frac{1}{n} \sum_{i=1}^{n} c\!\left( \hat{f}^{(-k(i))}(x_i) - y_i \right)
+    \approx 0.0758
+  \label{eq:costguess}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\sectionhead{Script section 9: Final model (Section 9)}
+\phantomsection\label{eqentry:30}\eqhead{30}{Relative influence (boosting)}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+summary(final.boost)   # Eq. 30
+\end{lstlisting}
+\begin{equation}
+I_j^2 = \frac{1}{B} \sum_{b=1}^{B} \; \sum_{t \in T_b :\, v(t) = j} \Delta \mathrm{RSS}_t ,
+\qquad
+\text{rel.inf}_j = 100 \times \frac{ I_j^2 }{ \sum_{k=1}^{p} I_k^2 }
+\tag{30}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} How much each measurement reduced the squared error across all the boosted
+ trees, scaled so the values add up to 100. Shoulder breadth 61.6, upper arm
+ circumference 23.2.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  I_j^2 = \frac{1}{B} \sum_{b=1}^{B} \; \sum_{t \in T_b :\, v(t) = j} \Delta \mathrm{RSS}_t ,
+  \qquad
+  \text{rel.inf}_j = 100 \times \frac{ I_j^2 }{ \sum_{k=1}^{p} I_k^2 }
+  \label{eq:relinf}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:31}\eqhead{31}{Partial dependence}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+plot(final.boost, i = "shoulder_breadth")   # Eq. 31
+plot(final.boost, i = "upper_arm_circ")     # Eq. 31
+\end{lstlisting}
+\begin{equation}
+\bar{f}_j(x) = \frac{1}{n} \sum_{i=1}^{n} \hat{f}\left( x, \, x_{i,-j} \right)
+\tag{31}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The model's average prediction when measurement $j$ is set to $x$ for every
+ patient and their other measurements ($x_{i,-j}$) stay as they are.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \bar{f}_j(x) = \frac{1}{n} \sum_{i=1}^{n} \hat{f}\left( x, \, x_{i,-j} \right)
+  \label{eq:pd}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\phantomsection\label{eqentry:32}\eqhead{32}{Share of patients in each cost group}\par\vspace{2pt}
+\lbl{IN THE CODE}
+\begin{lstlisting}[style=rcode]
+# Share of CV predictions in each cost group (Eq. 32)
+within_10 = mean(miss >= -10 & miss <= 10)      # cost 0
+over_20 = mean(miss < -20) + mean(miss > 20)    # cost 0.50
+1 - within_10 - over_20                         # cost 0.25
+\end{lstlisting}
+\begin{equation}
+\begin{aligned}
+  p_{0} &= \frac{1}{n} \sum_{i=1}^{n} I\left( |e_i| \le 10 \right),
+  \qquad p_{0.50} = \frac{1}{n} \sum_{i=1}^{n} I\left( |e_i| > 20 \right), \\
+  p_{0.25} &= 1 - p_{0} - p_{0.50},
+  \qquad \bar{C} = 0.25 \, p_{0.25} + 0.50 \, p_{0.50}
+\end{aligned}
+\tag{32}
+\end{equation}\par
+\vspace{-2pt}
+\textbf{In words.} The share of patients in each cost group: 73.5\% free, 22.6\% at 0.25 and
+ 3.8\% at 0.50, which gives the average cost $0.25(0.2264) + 0.50(0.0384) = 0.0758$.\par\vspace{3pt}
+\lbl{LATEX FOR OVERLEAF}
+\begin{lstlisting}[style=latexcode]
+\begin{equation}
+  \begin{aligned}
+    p_{0} &= \frac{1}{n} \sum_{i=1}^{n} I\left( |e_i| \le 10 \right),
+    \qquad p_{0.50} = \frac{1}{n} \sum_{i=1}^{n} I\left( |e_i| > 20 \right), \\
+    p_{0.25} &= 1 - p_{0} - p_{0.50},
+    \qquad \bar{C} = 0.25 \, p_{0.25} + 0.50 \, p_{0.50}
+  \end{aligned}
+  \label{eq:groups}
+\end{equation}
+\end{lstlisting}
+\end{minipage}
+\par\bigskip
+\end{document}

@@ -1,216 +1,362 @@
+# SM317 Project 6: Tree-based Model
+# Mendoza & Rudin
+#
+# Goal: predict body weight (lbs) from measurements a medical team can take at
+# the bedside, so a patient who cannot stand can still be dosed by weight.
+#
+# Outline
+#   1. Packages and data
+#   2. Cost and RMSE functions
+#   3. Exploring the data
+#   4. Creating the 5 folds for cross-validation
+#   5. Model 1: a single pruned regression tree
+#   6. Model 2: bagging and random forests
+#   7. Model 3: boosting
+#   8. Comparing the models on the same 5 folds
+#   9. Final model and held-out predictions
+#  10. Instructor evaluation (given code, not edited)
+#
+# The whole script takes about 6 minutes to run (the model loops are slowest).
 
-# 1. Load Required Packages ----------------------------------------------------
-library(tree)
-library(randomForest)
-library(gbm)
-library(ggplot2)
 
-# 2. Read and Format Data ------------------------------------------------------
-# Read training and held-out test datasets
-patients <- read.csv("patients.csv", stringsAsFactors = TRUE)
-held_out <- read.csv("held_out_patients.csv", stringsAsFactors = TRUE)
+# 1. Packages and data ---------------------------------------------------------
+library(tree)          # single regression trees: tree(), prune.tree()
+library(randomForest)  # bagging and random forests: randomForest()
+library(gbm)           # boosting: gbm()
 
-# Ensure categorical predictors are factors with identical levels in train & test
-factor_cols <- c("sex", "component", "branch", "installation")
+# Read the data (code given in the project handout).
+# The loop makes sure the categorical columns are factors and that the held-out
+# set uses exactly the same factor levels as the training set.
+patients = read.csv("patients.csv", stringsAsFactors = TRUE)
+held_out = read.csv("held_out_patients.csv", stringsAsFactors = TRUE)
+factor_cols = c("sex", "component", "branch", "installation")
 for (col in factor_cols) {
   patients[[col]] <- as.factor(patients[[col]])
   held_out[[col]] <- factor(held_out[[col]], levels = levels(patients[[col]]))
 }
 
-# Verify structure and check for missing values
-stopifnot(sum(is.na(patients)) == 0)
-stopifnot(sum(is.na(held_out)) == 0)
+dim(patients)   # 5000 patients, 17 columns (weight + 16 predictors)
+dim(held_out)   # 1067 patients, 16 columns (weight withheld)
+str(patients)
 
-# 3. Custom Operational Cost Function ------------------------------------------
-# Computes average asymmetric penalty across predictions:
-#   0.00 if |y.guess - y.true| <= 10 lbs
-#   0.25 if 10 < |y.guess - y.true| <= 20 lbs
-#   0.50 if |y.guess - y.true| > 20 lbs
-calculateCost <- function(y.guess, y.true) {
-  abs_err <- abs(y.guess - y.true)
-  penalties <- ifelse(abs_err <= 10, 0,
-                      ifelse(abs_err <= 20, 0.25, 0.50))
-  return(mean(penalties))
+# No missing values in either file (both should print 0)
+sum(is.na(patients))
+sum(is.na(held_out))
+
+n = nrow(patients)       # number of training patients
+y = patients$weight_lbs  # the response, saved under a short name
+
+
+# 2. Cost and RMSE functions ---------------------------------------------------
+# Average cost of guessing y.guess when the truth is y.true. For each patient:
+#   0    if the miss is 10 lbs or less
+#   0.25 if the miss is more than 10 lbs but no more than 20 lbs
+#   0.50 if the miss is more than 20 lbs
+calculateCost = function(y.guess, y.true) {
+  miss = abs(y.guess - y.true)
+  cost = ifelse(miss <= 10, 0, ifelse(miss <= 20, 0.25, 0.50))
+  return(mean(cost))
 }
 
-# Helper function for RMSE
-calculateRMSE <- function(y.guess, y.true) {
-  return(sqrt(mean((y.true - y.guess)^2)))
+# Root mean squared error: roughly the size of a typical miss, in lbs
+calculateRMSE = function(y.guess, y.true) {
+  return(sqrt(mean((y.guess - y.true)^2)))
 }
 
-# 4. Exploratory Data Analysis -------------------------------------------------
-summary(patients$weight_lbs)
-# Check strongest linear/monotonic correlations with weight_lbs
-num_cols <- sapply(patients, is.numeric)
-cor_with_weight <- sort(cor(patients[, num_cols])[, "weight_lbs"], decreasing = TRUE)
-print(round(cor_with_weight, 3))
+# Quick check of calculateCost: misses of 5, 15, and 25 lbs
+# should cost 0, 0.25, and 0.50, for an average of 0.25
+calculateCost(c(105, 115, 125), c(100, 100, 100))
 
-# 5. Cross-Validation Setup ----------------------------------------------------
-# Single shared K-fold partition used across ALL candidate models
+
+# 3. Exploring the data --------------------------------------------------------
+summary(y)
+
+hist(y, breaks = 40, col = "gray",
+     main = "Body weight of the 5,000 patients", xlab = "Weight (lbs)")
+
+boxplot(weight_lbs ~ sex, data = patients, col = "gray",
+        main = "Weight by sex", ylab = "Weight (lbs)")
+
+# Correlation of each numeric predictor with weight, strongest first
+num_cols = sapply(patients, is.numeric)
+round(sort(cor(patients[, num_cols])[, "weight_lbs"], decreasing = TRUE), 3)
+
+# Baseline to beat: guess the average weight for every patient
+calculateRMSE(mean(y), y)
+calculateCost(mean(y), y)
+
+
+# 4. Creating the 5 folds for cross-validation ---------------------------------
+# Same idea as the K-fold loop in the Shrinkage Lab (Lab 09): randomly assign
+# every patient to one of 5 folds. Each fold takes a turn as the test set while
+# the model is fit on the other 4. We use this one split for every model.
+k_folds = 5
 set.seed(317)
-n <- nrow(patients)
-K <- 5
-folds <- sample(rep(1:K, length.out = n))
+fold_assignments = sample(rep(1:k_folds, length.out = n))
+table(fold_assignments)   # 1000 patients in each fold
 
-# 6. Model 1: Single Pruned Regression Tree (Manual K-Fold CV) ----------------
-tree_sizes <- 2:20
-tree_results <- data.frame(size = tree_sizes, cv_rmse = NA, cv_cost = NA)
 
-for (i in seq_along(tree_sizes)) {
-  s_val <- tree_sizes[i]
-  fold_rmse <- numeric(K)
-  fold_cost <- numeric(K)
-  
-  for (k in 1:K) {
-    tr <- patients[folds != k, ]
-    va <- patients[folds == k, ]
-    
-    # Fit full unpruned tree on training fold tr
-    fit_t <- tree(weight_lbs ~ ., data = tr,
-                  control = tree.control(nobs = nrow(tr), mindev = 0.001))
-    
-    # Prune tree to size s_val and generate validation predictions
-    pruned_t <- prune.tree(fit_t, best = s_val)
-    preds_t  <- predict(pruned_t, newdata = va)
-    
-    # Compute fold RMSE and operational cost
-    fold_rmse[k] <- calculateRMSE(preds_t, va$weight_lbs)
-    fold_cost[k] <- calculateCost(preds_t, va$weight_lbs)
+# 5. Model 1: a single pruned regression tree ----------------------------------
+# Plan: grow a very big tree, then prune it back. CV tells us how far to prune.
+#
+# Note: cv.tree() regrows the tree in each fold with the DEFAULT settings,
+# which stop at about 8 leaves, so it cannot judge bigger trees. Instead we
+# write the CV loop ourselves: in each fold, grow a big tree on the other 4
+# folds, prune it to every size in tree_sizes, and test on the held-out fold.
+tree_sizes = c(2:20, 25, 30, 40, 50, 60, 80, 100)
+
+# Rows = the 5 folds, columns = the tree sizes (like cv_errors in Lab 09)
+cv_errors = matrix(NA, nrow = k_folds, ncol = length(tree_sizes))
+
+for (i in 1:k_folds) {
+  test_indices = which(fold_assignments == i)
+  train_indices = which(fold_assignments != i)
+
+  # mindev = 0.0001 lets the tree keep splitting until it is very large
+  big.tree = tree(weight_lbs ~ ., data = patients[train_indices, ],
+                  control = tree.control(nobs = length(train_indices), mindev = 0.0001))
+
+  for (j in 1:length(tree_sizes)) {
+    pruned = prune.tree(big.tree, best = tree_sizes[j])
+    preds = predict(pruned, newdata = patients[test_indices, ])
+    cv_errors[i, j] = mean((preds - y[test_indices])^2)   # test MSE for this fold
   }
-  
-  tree_results$cv_rmse[i] <- mean(fold_rmse)
-  tree_results$cv_cost[i] <- mean(fold_cost)
 }
 
-print(tree_results)
-best_tree_idx  <- which.min(tree_results$cv_cost)
-best_tree_size <- tree_results$size[best_tree_idx]
-best_tree_rmse <- tree_results$cv_rmse[best_tree_idx]
-best_tree_cost <- tree_results$cv_cost[best_tree_idx]
+# Average the 5 test MSEs for each size, then take the square root (RMSE)
+tree_cv_rmse = sqrt(colMeans(cv_errors))
+data.frame(size = tree_sizes, cv_rmse = round(tree_cv_rmse, 3))
 
-cat(sprintf("Best Pruned Tree (size = %d) | 5-Fold CV RMSE: %.3f | CV Cost: %.4f\n",
-            best_tree_size, best_tree_rmse, best_tree_cost))
+plot(tree_sizes, tree_cv_rmse, type = "b",
+     xlab = "Tree size (number of leaves)", ylab = "CV RMSE (lbs)",
+     main = "Pruned tree: choosing the size")
+best.size = tree_sizes[which.min(tree_cv_rmse)]
+best.size
 
-# 7. Model 2: Random Forest (Tuning mtry) --------------------------------------
-# Test candidate mtry values around p/3 (p = 16 predictors -> ~5)
-mtry_grid <- c(4, 6, 8, 10, 12)
-rf_results <- data.frame(mtry = mtry_grid, cv_rmse = NA, cv_cost = NA)
+# Grow the big tree on all 5000 patients and prune it to best.size
+tree.big = tree(weight_lbs ~ ., data = patients,
+                control = tree.control(nobs = n, mindev = 0.0001))
+tree.pruned = prune.tree(tree.big, best = best.size)
+summary(tree.pruned)
 
-for (i in seq_along(mtry_grid)) {
-  m_val <- mtry_grid[i]
-  fold_rmse <- numeric(K)
-  fold_cost <- numeric(K)
-  
+# The pruned tree is too big to read, so draw the top of it (8 leaves)
+# to see which measurements the first splits use
+tree.top = prune.tree(tree.big, best = 8)
+plot(tree.top, type = "uniform")   # "uniform" spaces the levels evenly
+text(tree.top, pretty = 0, cex = 0.6)
+
+
+# 6. Model 2: bagging and random forests ---------------------------------------
+# A random forest averages many trees, each grown on a bootstrap sample and
+# allowed to look at only mtry randomly chosen predictors at each split.
+# Bagging is the special case mtry = 16 (every predictor at every split).
+#
+# Each tree skips about 1/3 of the patients (they are "out of bag", OOB).
+# The "Mean of squared residuals" that randomForest prints is the OOB MSE:
+# each patient is predicted only by trees that never saw that patient, so it
+# works like a free test set. We use it to choose mtry.
+mtry_grid = c(2, 4, 6, 8, 16)   # 16 = bagging
+oob_rmse = rep(NA, length(mtry_grid))
+
+for (i in 1:length(mtry_grid)) {
   set.seed(317)
-  for (k in 1:K) {
-    tr <- patients[folds != k, ]
-    va <- patients[folds == k, ]
-    
-    fit_rf <- randomForest(weight_lbs ~ ., data = tr,
-                           mtry = m_val, ntree = 400, nodesize = 5)
-    preds_rf <- predict(fit_rf, newdata = va)
-    
-    fold_rmse[k] <- calculateRMSE(preds_rf, va$weight_lbs)
-    fold_cost[k] <- calculateCost(preds_rf, va$weight_lbs)
-  }
-  
-  rf_results$cv_rmse[i] <- mean(fold_rmse)
-  rf_results$cv_cost[i] <- mean(fold_cost)
+  rf.fit = randomForest(weight_lbs ~ ., data = patients,
+                        mtry = mtry_grid[i], ntree = 200)
+  oob_rmse[i] = sqrt(rf.fit$mse[200])   # OOB MSE after all 200 trees
 }
 
-print(rf_results)
-best_rf_idx  <- which.min(rf_results$cv_cost)
-best_mtry    <- rf_results$mtry[best_rf_idx]
-best_rf_rmse <- rf_results$cv_rmse[best_rf_idx]
-best_rf_cost <- rf_results$cv_cost[best_rf_idx]
+data.frame(mtry = mtry_grid, oob_rmse)
+plot(mtry_grid, oob_rmse, type = "b",
+     xlab = "mtry (predictors tried at each split)", ylab = "OOB RMSE (lbs)",
+     main = "Random forest: choosing mtry")
+best.mtry = mtry_grid[which.min(oob_rmse)]
+best.mtry
 
-cat(sprintf("Best Random Forest (mtry = %d) | 5-Fold CV RMSE: %.3f | CV Cost: %.4f\n",
-            best_mtry, best_rf_rmse, best_rf_cost))
-
-# 8. Model 3: Gradient Boosted Regression Trees (Manual K-Fold CV) -------------
-# Tune interaction.depth and number of trees using the same 5 folds
-depth_grid <- c(2, 3, 4, 5)
-ntree_grid <- seq(300, 2100, by = 300)
-gbm_results <- expand.grid(depth = depth_grid, n.trees = ntree_grid)
-gbm_results$cv_rmse <- NA
-gbm_results$cv_cost <- NA
-
-for (d_val in depth_grid) {
-  oof_preds <- matrix(NA, nrow = n, ncol = length(ntree_grid))
-  
-  set.seed(317)
-  for (k in 1:K) {
-    tr <- patients[folds != k, ]
-    va <- patients[folds == k, ]
-    
-    fit_gbm <- gbm(
-      formula = weight_lbs ~ .,
-      data = tr,
-      distribution = "gaussian",
-      n.trees = max(ntree_grid),
-      interaction.depth = d_val,
-      shrinkage = 0.02,
-      n.minobsinnode = 10,
-      bag.fraction = 0.75,
-      verbose = FALSE
-    )
-    
-    # Predict at all candidate tree counts simultaneously
-    oof_preds[folds == k, ] <- predict(fit_gbm, newdata = va, n.trees = ntree_grid)
-  }
-  
-  for (j in seq_along(ntree_grid)) {
-    row_idx <- which(gbm_results$depth == d_val & gbm_results$n.trees == ntree_grid[j])
-    gbm_results$cv_rmse[row_idx] <- calculateRMSE(oof_preds[, j], patients$weight_lbs)
-    gbm_results$cv_cost[row_idx] <- calculateCost(oof_preds[, j], patients$weight_lbs)
-  }
-}
-
-print(gbm_results)
-best_gbm_idx  <- which.min(gbm_results$cv_cost)
-best_depth    <- gbm_results$depth[best_gbm_idx]
-best_ntrees   <- gbm_results$n.trees[best_gbm_idx]
-best_gbm_rmse <- gbm_results$cv_rmse[best_gbm_idx]
-best_gbm_cost <- gbm_results$cv_cost[best_gbm_idx]
-
-cat(sprintf("Best GBM (depth = %d, n.trees = %d) | 5-Fold CV RMSE: %.3f | CV Cost: %.4f\n",
-            best_depth, best_ntrees, best_gbm_rmse, best_gbm_cost))
-
-# 9. Fit Final Model on Full Training Set & Generate Held-Out Predictions ------
+# Refit with the best mtry, this time keeping variable importance
 set.seed(317)
-final_gbm <- gbm(
-  formula = weight_lbs ~ .,
-  data = patients,
-  distribution = "gaussian",
-  n.trees = best_ntrees,
-  interaction.depth = best_depth,
-  shrinkage = 0.02,
-  n.minobsinnode = 10,
-  bag.fraction = 0.75,
-  verbose = FALSE
-)
+rf.best = randomForest(weight_lbs ~ ., data = patients,
+                       mtry = best.mtry, ntree = 200, importance = TRUE)
+rf.best
 
-# Inspect variable relative influence for the report write-up
-var_imp <- summary(final_gbm, n.trees = best_ntrees, plotit = FALSE)
-print(var_imp)
+# "% Var explained" is like R^2: 1 - (OOB MSE / variance of weight)
+1 - rf.best$mse[200] / var(y)
 
-# Generate required predictions and out-of-sample performance estimates
-yhat.guess <- as.numeric(predict(final_gbm, newdata = held_out, n.trees = best_ntrees))
-rmse.guess <- best_gbm_rmse
-cost.guess <- best_gbm_cost
+# OOB error levels off well before 200 trees, so 200 trees is enough
+plot(rf.best, main = "Random forest: OOB error vs. number of trees")
 
-# Sanity check on predicted weights
-stopifnot(length(yhat.guess) == nrow(held_out))
-stopifnot(all(!is.na(yhat.guess)))
+importance(rf.best)
+varImpPlot(rf.best, main = "Random forest: variable importance")
 
-# 10. Instructor Evaluation Block (DO NOT EDIT) --------------------------------
+
+# 7. Model 3: boosting ---------------------------------------------------------
+# Boosting grows small trees one after another. Each new tree is fit to the
+# errors the model is still making, and only a small fraction of it (the
+# shrinkage, 0.01) is added. We tune two things with the same 5 folds:
+#   interaction.depth = number of splits in each small tree
+#   n.trees           = how many trees to add before stopping
+# predict() can give predictions for many values of n.trees at once, so we fit
+# 2000 trees once per fold and check every n.trees in ntree_grid.
+depth_grid = c(2, 4, 6, 8)
+ntree_grid = seq(100, 2000, by = 100)
+
+# Rows = depths, columns = n.trees values
+gbm_cv_rmse = matrix(NA, nrow = length(depth_grid), ncol = length(ntree_grid))
+
+for (d in 1:length(depth_grid)) {
+  # Rows = the 5 folds, columns = n.trees values (like cv_errors in Lab 09)
+  cv_errors = matrix(NA, nrow = k_folds, ncol = length(ntree_grid))
+
+  for (i in 1:k_folds) {
+    test_indices = which(fold_assignments == i)
+    train_indices = which(fold_assignments != i)
+
+    set.seed(317)
+    boost.fit = gbm(weight_lbs ~ ., data = patients[train_indices, ],
+                    distribution = "gaussian", n.trees = 2000,
+                    interaction.depth = depth_grid[d], shrinkage = 0.01)
+
+    # preds is a matrix: rows = test patients, columns = the n.trees values
+    preds = predict(boost.fit, newdata = patients[test_indices, ], n.trees = ntree_grid)
+    y_test = y[test_indices]
+    cv_errors[i, ] = apply(preds, 2, function(col) mean((col - y_test)^2))
+  }
+
+  gbm_cv_rmse[d, ] = sqrt(colMeans(cv_errors))
+}
+
+# One line per depth: CV RMSE as more trees are added
+plot(ntree_grid, gbm_cv_rmse[1, ], type = "l", lwd = 2, col = 1,
+     ylim = range(gbm_cv_rmse[, -(1:3)]),
+     xlab = "Number of trees", ylab = "CV RMSE (lbs)",
+     main = "Boosting: choosing depth and number of trees")
+for (d in 2:length(depth_grid)) {
+  lines(ntree_grid, gbm_cv_rmse[d, ], lwd = 2, col = d)
+}
+legend("topright", legend = paste("depth =", depth_grid), col = 1:4, lwd = 2)
+
+# Best number of trees and CV RMSE for each depth (the minimum of each row)
+gbm_best = data.frame(depth = depth_grid,
+                      n.trees = ntree_grid[apply(gbm_cv_rmse, 1, which.min)],
+                      cv_rmse = apply(gbm_cv_rmse, 1, min))
+gbm_best
+
+# Keep the depth (and its number of trees) with the smallest CV RMSE
+best.d = which.min(gbm_best$cv_rmse)
+best.depth = gbm_best$depth[best.d]
+best.trees = gbm_best$n.trees[best.d]
+best.depth
+best.trees
+
+
+# 8. Comparing the models on the same 5 folds ----------------------------------
+# Now that each model is tuned, run all of them through the same 5 folds and
+# keep every patient's prediction (made by models that never saw that patient).
+# That lets us compare both RMSE and average cost.
+#
+# Boosting had the lowest CV RMSE above, so we also try boosting without the
+# three administrative variables (component, branch, installation). They are
+# not body measurements, so if dropping them made no difference we would keep
+# the simpler model.
+pred.tree = rep(NA, n)
+pred.rf = rep(NA, n)
+pred.boost = rep(NA, n)
+pred.boost.small = rep(NA, n)
+
+for (i in 1:k_folds) {
+  test_indices = which(fold_assignments == i)
+  train_indices = which(fold_assignments != i)
+  train = patients[train_indices, ]
+  test = patients[test_indices, ]
+
+  # Pruned tree
+  big.tree = tree(weight_lbs ~ ., data = train,
+                  control = tree.control(nobs = nrow(train), mindev = 0.0001))
+  pred.tree[test_indices] = predict(prune.tree(big.tree, best = best.size), newdata = test)
+
+  # Random forest
+  set.seed(317)
+  rf.fit = randomForest(weight_lbs ~ ., data = train, mtry = best.mtry, ntree = 200)
+  pred.rf[test_indices] = predict(rf.fit, newdata = test)
+
+  # Boosting, all 16 predictors
+  set.seed(317)
+  boost.fit = gbm(weight_lbs ~ ., data = train, distribution = "gaussian",
+                  n.trees = best.trees, interaction.depth = best.depth, shrinkage = 0.01)
+  pred.boost[test_indices] = predict(boost.fit, newdata = test, n.trees = best.trees)
+
+  # Boosting without component, branch, installation
+  set.seed(317)
+  boost.fit = gbm(weight_lbs ~ . - component - branch - installation, data = train,
+                  distribution = "gaussian", n.trees = best.trees,
+                  interaction.depth = best.depth, shrinkage = 0.01)
+  pred.boost.small[test_indices] = predict(boost.fit, newdata = test, n.trees = best.trees)
+}
+
+results = data.frame(
+  model = c("Pruned tree", "Random forest", "Boosting (all 16)",
+            "Boosting (no admin vars)"),
+  cv_rmse = c(calculateRMSE(pred.tree, y), calculateRMSE(pred.rf, y),
+              calculateRMSE(pred.boost, y), calculateRMSE(pred.boost.small, y)),
+  cv_cost = c(calculateCost(pred.tree, y), calculateCost(pred.rf, y),
+              calculateCost(pred.boost, y), calculateCost(pred.boost.small, y)))
+results
+
+
+# 9. Final model and held-out predictions --------------------------------------
+# Boosting with all 16 predictors had the lowest CV RMSE and the lowest CV
+# cost. Dropping the administrative variables made it slightly worse on both,
+# so the final model keeps all 16 predictors. Refit it on all 5000 patients.
+set.seed(317)
+final.boost = gbm(weight_lbs ~ ., data = patients, distribution = "gaussian",
+                  n.trees = best.trees, interaction.depth = best.depth, shrinkage = 0.01)
+
+# Relative influence of each predictor (the rel.inf column sums to 100)
+summary(final.boost)
+
+# Partial dependence plots for the top two predictors: how the predicted
+# weight changes with one measurement, averaging over the other predictors.
+# (gbm draws these with lattice graphics, so each one is its own plot.)
+plot(final.boost, i = "shoulder_breadth")
+plot(final.boost, i = "upper_arm_circ")
+
+# Predictions for the 1067 held-out patients
+yhat.guess = as.numeric(predict(final.boost, newdata = held_out, n.trees = best.trees))
+length(yhat.guess)   # should be 1067
+summary(yhat.guess)
+
+# Best guesses for the test RMSE and average cost: the 5-fold CV results for
+# this model from section 8 (each patient predicted by a model that never saw
+# that patient)
+rmse.guess = calculateRMSE(pred.boost, y)
+cost.guess = calculateCost(pred.boost, y)
+rmse.guess
+cost.guess
+
+# Share of CV predictions in each cost group
+miss = abs(pred.boost - y)
+table(cut(miss, breaks = c(0, 10, 20, Inf), include.lowest = TRUE,
+          labels = c("within 10 lbs (0)", "10 to 20 lbs (0.25)", "over 20 lbs (0.50)"))) / n
+
+# CV predictions vs. actual weight. Points between the dashed lines are within
+# 10 lbs (no cost); points outside the dotted lines miss by more than 20 lbs.
+plot(y, pred.boost, pch = 16, cex = 0.4, col = "gray40",
+     xlab = "Actual weight (lbs)", ylab = "Predicted weight (lbs)",
+     main = "Boosting: 5-fold CV predictions vs. actual")
+abline(0, 1, col = "red", lwd = 2)
+abline(10, 1, lty = 2)
+abline(-10, 1, lty = 2)
+abline(20, 1, lty = 3)
+abline(-20, 1, lty = 3)
+
+
+# 10. Instructor evaluation (given code, not edited) ---------------------------
 # reading in instructor's test data set
-TeacherData <- read.csv('held_out_patients_with_weights.csv', header=TRUE)
+TeacherData = read.csv('held_out_patients_with_weights.csv', header=TRUE)
 # calculating root MSE for the instructor's test set
-rmse.true <- sqrt(mean((TeacherData$weight_lbs - yhat.guess)^2))
+rmse.true = sqrt(mean((TeacherData$weight_lbs - yhat.guess)^2))
 # outputting true RMSE and your guess
 rmse.true; rmse.guess
 # calculating average prediction cost
-cost.true <- calculateCost(yhat.guess, TeacherData$weight_lbs)
+cost.true = calculateCost(yhat.guess, TeacherData$weight_lbs)
 # outputting true cost and your guess
 cost.true; cost.guess
